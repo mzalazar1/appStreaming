@@ -1,84 +1,64 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, ActivityIndicator, StyleSheet } from 'react-native';
+import { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, ActivityIndicator, Image } from 'react-native';
 import AudioPlayer from '../components/AudioPlayer';
 import VideoPlayer from '../components/VideoPlayer';
+import BottomBar from '../components/BottomBar';
 
 const PlayerScreen = ({ route }) => {
-  const { contentId, contentType } = route.params || {}; // "audio" o "video"
-  const [content, setContent] = useState(null);
+  const { content } = route.params || {}; // contenido recibido desde HomeScreen
+  const [isPlaying, setIsPlaying] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
 
-  // Simulación de fetch al backend
+  // Simula fetch al backend (cuando integres el backend, lo reemplazás)
   useEffect(() => {
     const fetchContent = async () => {
-      try {
-        // 🔥 Reemplazá esta URL con la de tu backend
-        const response = await fetch(
-          `https://tu-backend.com/api/stream/${contentId}`,
-        );
-        const data = await response.json();
-
-        // Ejemplo de respuesta esperada:
-        // {
-        //   "id": 1,
-        //   "type": "audio",
-        //   "title": "Programa Relax",
-        //   "description": "Música tranquila para relajarse",
-        //   "url": "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"
-        // }
-
-        setContent(data);
-      } catch (err) {
-        console.error('Error al obtener el contenido:', err);
-        setError('No se pudo cargar el contenido.');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    // Simulación de carga (por si todavía no está conectado el backend)
-    setTimeout(() => {
-      setContent({
-        id: 1,
-        type: contentType || 'audio',
-        title: 'Programa Relax',
-        description: 'Música tranquila para relajarse.',
-        url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3',
-      });
+      setLoading(true);
+      await new Promise(res => setTimeout(res, 1000)); // simula delay
       setLoading(false);
-    }, 1500);
-  }, [contentId, contentType]);
+    };
+    fetchContent();
+  }, []);
+
+  const handlePlayPause = () => setIsPlaying(prev => !prev);
 
   if (loading) {
     return (
-      <View style={styles.centered}>
+      <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color="#1db954" />
-        <Text style={styles.loadingText}>Cargando contenido...</Text>
-      </View>
-    );
-  }
-
-  if (error || !content) {
-    return (
-      <View style={styles.centered}>
-        <Text style={styles.errorText}>
-          {error || 'Contenido no disponible.'}
-        </Text>
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
-      <Text style={styles.header}>{content.title}</Text>
-      <Text style={styles.description}>{content.description}</Text>
+      <Text style={styles.title}>{content?.title || 'Reproduciendo...'}</Text>
+      <Text style={styles.subtitle}>
+        {content?.description || 'Descripción del contenido'}
+      </Text>
 
-      {content.type === 'video' ? (
-        <VideoPlayer source={{ uri: content.url }} />
+      {content?.type === 'video' ? (
+        <VideoPlayer source={content.url} isPlaying={isPlaying} />
       ) : (
-        <AudioPlayer source={{ uri: content.url }} />
+        <AudioPlayer source={content.url} isPlaying={isPlaying} />
       )}
+
+      {/* Banner publicitario */}
+      <Image
+        source={{
+          uri:
+            content?.bannerUrl ||
+            'https://placehold.co/350x100/1db954/ffffff?text=Publicidad',
+        }}
+        style={styles.banner}
+        resizeMode="cover"
+      />
+
+      {/* Barra inferior */}
+      <BottomBar
+        isPlaying={isPlaying}
+        onPlayPause={handlePlayPause}
+        onExtraPress={() => console.log('Botón extra presionado')}
+      />
     </View>
   );
 };
@@ -87,33 +67,30 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#fff',
-    paddingTop: 20,
+    padding: 16,
+    alignItems: 'center',
   },
-  centered: {
+  loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  header: {
+  title: {
+    color: '#1db954',
     fontSize: 22,
-    color: '#1db954',
-    fontWeight: 'bold',
-    textAlign: 'center',
-    marginBottom: 10,
-  },
-  description: {
-    fontSize: 16,
-    color: '#333',
-    textAlign: 'center',
-    marginBottom: 10,
-  },
-  loadingText: {
+    fontWeight: '700',
     marginTop: 10,
-    color: '#1db954',
   },
-  errorText: {
-    color: 'red',
+  subtitle: {
+    color: '#000',
     fontSize: 16,
+    marginBottom: 15,
+  },
+  banner: {
+    width: '100%',
+    height: 100,
+    marginTop: 20,
+    borderRadius: 10,
   },
 });
 

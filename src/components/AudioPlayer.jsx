@@ -1,196 +1,91 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import React, { useState, useRef, useEffect } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import Slider from '@react-native-community/slider';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import Sound from 'react-native-sound';
 
-const AudioPlayer = () => {
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [progress, setProgress] = useState(0);
+Sound.setCategory('Playback');
+
+const AudioPlayer = ({ source, isPlaying }) => {
   const [duration, setDuration] = useState(0);
-  const soundRef = useRef(null);
-  const progressInterval = useRef(null);
+  const [position, setPosition] = useState(0);
+  const [audio, setAudio] = useState(null);
+  const intervalRef = useRef(null);
 
-  // Cargar el audio al montar
   useEffect(() => {
-    Sound.setCategory('Playback');
-    const sound = new Sound(
-      'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3',
-      null,
-      error => {
-        if (error) {
-          console.log('❌ Error al cargar el audio', error);
-          return;
-        }
-        setDuration(sound.getDuration());
-      },
-    );
+    if (!source) return;
 
-    soundRef.current = sound;
+    const sound = new Sound(source, '', error => {
+      if (error) {
+        console.log('Error al cargar el audio:', error);
+        return;
+      }
+      setDuration(sound.getDuration());
+      setAudio(sound);
+    });
+
     return () => {
-      clearInterval(progressInterval.current);
-      sound.release();
+      if (audio) {
+        audio.release();
+        clearInterval(intervalRef.current);
+      }
     };
-  }, []);
+  }, [source]);
 
-  const togglePlayPause = () => {
-    const sound = soundRef.current;
-    if (!sound) return;
+  useEffect(() => {
+    if (!audio) return;
 
     if (isPlaying) {
-      sound.pause();
-      clearInterval(progressInterval.current);
-      setIsPlaying(false);
-    } else {
-      sound.play(success => {
-        if (!success) {
-          console.log('⚠️ Error durante la reproducción');
-        }
-        setIsPlaying(false);
-        clearInterval(progressInterval.current);
-        setProgress(0);
-      });
-
-      progressInterval.current = setInterval(() => {
-        sound.getCurrentTime(seconds => setProgress(seconds));
+      audio.play(() => setPosition(0));
+      intervalRef.current = setInterval(() => {
+        audio.getCurrentTime(setPosition);
       }, 500);
-
-      setIsPlaying(true);
+    } else {
+      audio.pause();
+      clearInterval(intervalRef.current);
     }
-  };
+  }, [isPlaying]);
 
-  const handleSliderChange = value => {
-    const sound = soundRef.current;
-    if (sound) {
-      sound.setCurrentTime(value);
-      setProgress(value);
+  const handleSeek = value => {
+    if (audio) {
+      audio.setCurrentTime(value);
+      setPosition(value);
     }
   };
 
   return (
     <View style={styles.container}>
-      {/* Contenido superior */}
-      <View style={styles.topSection}>
-        <Text style={styles.title}>Reproductor de Audio</Text>
-        <Text style={styles.subtitle}>Programa: Música Chill Relax</Text>
-      </View>
-
-      {/* Slider de progreso */}
-      <View style={styles.sliderContainer}>
-        <Slider
-          style={styles.slider}
-          minimumValue={0}
-          maximumValue={duration}
-          value={progress}
-          minimumTrackTintColor="#1db954"
-          maximumTrackTintColor="#ccc"
-          thumbTintColor="#1db954"
-          onSlidingComplete={handleSliderChange}
-        />
-        <View style={styles.timeContainer}>
-          <Text style={styles.timeText}>{formatTime(progress)}</Text>
-          <Text style={styles.timeText}>{formatTime(duration)}</Text>
-        </View>
-      </View>
-
-      {/* Espacio para el banner publicitario */}
-      <View style={styles.banner}>
-        <Text style={styles.bannerText}>[Espacio publicitario]</Text>
-      </View>
-
-      {/* Barra inferior con botones */}
-      <View style={styles.bottomBar}>
-        <TouchableOpacity style={styles.iconButton}>
-          <Ionicons name="menu" size={28} color="#1db954" />
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.playButton} onPress={togglePlayPause}>
-          <Ionicons
-            name={isPlaying ? 'pause' : 'play'}
-            size={30}
-            color="#fff"
-          />
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.iconButton}>
-          <Ionicons name="settings-outline" size={28} color="#1db954" />
-        </TouchableOpacity>
-      </View>
+      <Slider
+        style={styles.slider}
+        minimumValue={0}
+        maximumValue={duration}
+        value={position}
+        onValueChange={handleSeek}
+        minimumTrackTintColor="#1db954"
+        maximumTrackTintColor="#ccc"
+        thumbTintColor="#1db954"
+      />
+      <Text style={styles.time}>
+        {Math.floor(position)}s / {Math.floor(duration)}s
+      </Text>
     </View>
   );
 };
 
-const formatTime = seconds => {
-  const mins = Math.floor(seconds / 60);
-  const secs = Math.floor(seconds % 60);
-  return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
-};
-
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    justifyContent: 'space-between',
-    paddingTop: 60,
-  },
-  topSection: {
+    width: '100%',
     alignItems: 'center',
-  },
-  title: {
-    fontSize: 22,
-    color: '#1db954',
-    fontWeight: 'bold',
-  },
-  subtitle: {
-    fontSize: 16,
-    color: '#333',
-    marginTop: 6,
-  },
-  sliderContainer: {
-    alignItems: 'center',
-    marginVertical: 20,
+    marginTop: 30,
   },
   slider: {
     width: '90%',
     height: 40,
   },
-  timeContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    width: '90%',
-  },
-  timeText: {
-    color: '#555',
-    fontSize: 12,
-  },
-  banner: {
-    height: 100,
-    width: '100%',
-    backgroundColor: '#eaeaea',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  bannerText: {
-    color: '#666',
+  time: {
+    color: '#333',
     fontSize: 14,
-  },
-  bottomBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 40,
-    paddingVertical: 15,
-    backgroundColor: '#f9f9f9',
-    borderTopWidth: 1,
-    borderTopColor: '#ddd',
-  },
-  iconButton: {
-    padding: 10,
-  },
-  playButton: {
-    backgroundColor: '#1db954',
-    borderRadius: 40,
-    padding: 15,
+    marginTop: 8,
   },
 });
 
